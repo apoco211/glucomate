@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>오픈강의 60분 타이머</title>
+<style>
+  :root {
+    --bg: #f6f5f0;
+    --surface: #ffffff;
+    --surface-2: #eceae2;
+    --ink: #161614;
+    --muted: #67655e;
+    --line: rgba(22, 22, 20, 0.10);
+    --accent: #e04f26;
+    --accent-soft: rgba(224, 79, 38, 0.12);
+    --warn: #b7791f;
+    --ok: #1f7a4d;
+    --cut: #6c63ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101113;
+      --surface: #181a1e;
+      --surface-2: #22252b;
+      --ink: #f3f2ed;
+      --muted: #9a9890;
+      --line: rgba(255, 255, 255, 0.10);
+      --accent: #ff6b42;
+      --accent-soft: rgba(255, 107, 66, 0.16);
+      --warn: #f0b44c;
+      --ok: #46c484;
+      --cut: #9690ff;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
+    line-height: 1.45;
+  }
+  .wrap {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 14px 16px calc(28px + env(safe-area-inset-bottom));
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .brand {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .dot.live {
+    background: var(--accent);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+  .clock-chip {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    background: var(--surface-2);
+    padding: 5px 10px;
+    border-radius: 999px;
+  }
+  .hero {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 18px 18px 16px;
+    margin-bottom: 12px;
+  }
+  .hero.flash {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+  .hero-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .pill.ok {
+    background: rgba(31, 122, 77, 0.14);
+    color: var(--ok);
+  }
+  .slide-title {
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin: 2px 0 6px;
+  }
+  .slide-cue {
+    font-size: 14px;
+    color: var(--ink);
+    opacity: 0.9;
+    margin: 0 0 8px;
+  }
+  .slide-note {
+    font-size: 12px;
+    color: var(--warn);
+    font-weight: 600;
+    min-height: 18px;
+    margin-bottom: 12px;
+  }
+  .clock-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .big-time {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 52px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+  .big-time.urgent { color: var(--accent); }
+  .sub-time {
+    text-align: right;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .sub-time strong {
+    display: block;
+    font-size: 18px;
+    color: var(--ink);
+  }
+  .bar-label-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 12px;
+    margin-bottom: 4px;
+  }
+  .bar-track {
+    height: 8px;
+    background: var(--surface-2);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    background: var(--accent);
+    width: 100%;
+    transition: width 0.25s linear;
+  }
+  .bar-fill.total {
+    background: var(--ok);
+    height: 4px;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr auto auto auto;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .controls.prestart {
+    grid-template-columns: 1fr;
+  }
+  .btn {
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 11px 12px;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .btn.primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: transparent;
+    font-size: 15px;
+    padding: 13px 16px;
+  }
+  .btn.danger {
+    background: rgba(224, 79, 38, 0.14);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .next-box {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 11px 14px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .next-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  .cut-hint {
+    background: var(--surface);
+    border: 1px dashed var(--line);
+    border-radius: 12px;
+    padding: 9px 12px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+  .cut-hint strong { color: var(--cut); }
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .item {
+    display: grid;
+    grid-template-columns: 62px 1fr auto;
+    gap: 10px;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px 12px;
+    text-align: left;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .item.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .item.done { opacity: 0.45; }
+  .item-dur-badge {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--ink);
+    background: var(--surface-2);
+    padding: 5px 6px;
+    border-radius: 8px;
+    text-align: center;
+  }
+  .item.active .item-dur-badge {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .item-name {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 1px;
+  }
+  .item-sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .item-clock {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .cut-tag {
+    color: var(--cut);
+    font-size: 10px;
+    font-weight: 700;
+    margin-left: 4px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">
+      <span class="dot" id="liveDot"></span>
+      <span>오픈강의 60분 카운트다운</span>
+    </div>
+    <span class="clock-chip" id="clockNow">현재 --:--</span>
+  </div>
+
+  <section class="hero" id="heroCard">
+    <div class="hero-meta">
+      <span class="pill" id="partBadge">시작 대기</span>
+      <span id="endEstimate">전체 60분</span>
+    </div>
+    <h1 class="slide-title" id="slideTitle">1. 표지 (준비)</h1>
+    <p class="slide-cue" id="slideCue">숫자 훅 (오늘 하루 4앱 · 13승인 · 문자 7/7)</p>
+    <div class="slide-note" id="slideNote">입장 끝나고 말씀 시작하실 때 아래 버튼을 누르세요.</div>
+
+    <div class="clock-row">
+      <div>
+        <div class="next-label" id="remainLabel">이 장표 남은 시간 (카운트다운)</div>
+        <div class="big-time" id="remainTime">01:00</div>
+      </div>
+      <div class="sub-time">
+        <span>전체 남은 시간</span>
+        <strong id="totalRemain">60:00</strong>
+      </div>
+    </div>
+
+    <div class="bar-label-row">
+      <span>이 장표 잔여</span>
+      <span id="slidePct">100%</span>
+    </div>
+    <div class="bar-track"><div class="bar-fill" id="slideBar"></div></div>
+    <div class="bar-track" style="height:4px;margin-top:6px"><div class="bar-fill total" id="totalBar" style="width:100%"></div></div>
+
+    <div class="controls prestart" id="controlsBar">
+      <button class="btn primary" type="button" onclick="startLectureNow()">▶ 지금 강의 시작 (카운트다운)</button>
+    </div>
+  </section>
+
+    <div class="next-box" id="nextBox">
+    <div>
+      <div class="next-label">다음 순서</div>
+      <div id="nextText">2. 오늘 밤 가져갈 3가지 결실 (1분)</div>
+    </div>
+    <button class="btn" id="nextJumpBtn" type="button" style="padding:7px 10px;font-size:12px">바로 이동</button>
+  </div>
+
+  <div class="cut-hint">
+    시간 밀릴 때 <strong>건너뛸 순서: 16 → 17 → 12</strong> · 절대 유지: 1, 2, 3, 7, 8, 9, 13(데모), 19, 21
+  </div>
+
+  <div class="list" id="slideList"></div>
+</div>
+
+<script>
+const SLIDES = [
+  { id: 1, part: "1부", start: 0, end: 60, title: "1. 표지", cue: "숫자 훅 (오늘 하루 4앱 · 13승인 · 문자 7/7)", note: "첫 30초 인사말 길어지지 않게 바로 숫자 훅!", cut: false },
+  { id: 2, part: "1부", start: 60, end: 120, title: "2. 오늘 밤 가져갈 3가지 결실", cue: "① 코드 0줄 앱 완성 구조 ② 기억의 안전망·코딩주권 ③ 시작 도구와 확신", note: "두 단어 함께 강조: AI를 갈아타도 내 코드·기억이 남는 주권", cut: false },
+  { id: 3, part: "1부", start: 120, end: 180, title: "3. 끝까지 들으면 드리는 선물", cue: "사용설명서 PDF + (후기·앱 한 줄 시) 1주일 무료체험 예약", note: "이탈 방지 훅! 마지막 Q&A에서 다시 안내", cut: false },
+  { id: 4, part: "1부", start: 180, end: 300, title: "4. 강사 소개", cue: "\"저는 현직 택시기사입니다\" + 사진 2장", note: "자기소개는 90초~2분 안에 끊기", cut: false },
+  { id: 5, part: "1부", start: 300, end: 420, title: "5. 0줄 / 0분", cue: "조건의 불리함을 먼저 인정 → \"여러분이 더 유리하다\"", note: "설교처럼 길어지지 않게 한 번만", cut: false },
+  { id: 6, part: "2부", start: 420, end: 660, title: "6. 4060의 경험", cue: "경험=요구사항, 안목=검증 기준", note: "청중 채팅 1회 유도: 매일 겪는 불편 적기", cut: false },
+  { id: 7, part: "2부", start: 660, end: 900, title: "7. 빌더의 재정의 ★", cue: "코더 → 지휘자(문제정의·맥락관리·검증승인)", note: "오늘의 중심 장표! \"코드는 AI가, 판단은 내가\"", cut: false },
+  { id: 8, part: "3부", start: 900, end: 1200, title: "8. 맥락 3중 방어", cue: "AI는 잊는다 → GitHub / 드라이브 / 비서", note: "비유 3개: 서류함+타임머신 / 결재서류 / 연습사본", cut: false },
+  { id: 9, part: "3부", start: 1200, end: 1380, title: "9. 오늘 하루", cue: "13 PR · 4앱 · 1대의 폰", note: "실물 기록 보여주기", cut: false },
+  { id: 10, part: "3부", start: 1380, end: 1620, title: "10. 오늘 바뀐 4개 앱", cue: "빌더앱 / 수다택시 / 할 일·고객요청", note: "버전·변경점 1개씩만 짧게", cut: false },
+  { id: 11, part: "4부", start: 1620, end: 1860, title: "11. 사례① 수다택시·패밀리챗", cue: "현장에서 매일 쓰는 앱", note: "", cut: false },
+  { id: 12, part: "4부", start: 1860, end: 2040, title: "12. 사례② TAXI DJ·Tether·ClipSync", cue: "\"필요해서 만든 작은 앱\"", note: "30분/1시간 제작 일화", cut: true },
+  { id: 13, part: "4부", start: 2040, end: 2760, title: "13. 라이브 데모 ★", cue: "① AI에게 시킨다 ② 브랜치 확인 ③ 내가 승인", note: "10분 타이머! 3분 이상 막히면 녹화본 전환", cut: false },
+  { id: 14, part: "5부", start: 2760, end: 2940, title: "14. 0원·모든 AI·무제한", cue: "비용과 주도권 (구독 vs 종량제 전략)", note: "", cut: false },
+  { id: 15, part: "5부", start: 2940, end: 3090, title: "15. 도구 공개", cue: "Builder-a4u 실제 화면", note: "", cut: false },
+  { id: 16, part: "5부", start: 3090, end: 3210, title: "16. 9가지 특징②", cue: "폰·용어·장소의 자유", note: "시간 밀리면 생략 1순위", cut: true },
+  { id: 17, part: "5부", start: 3210, end: 3300, title: "17. 100% 완성 구조", cue: "자동세팅·맥락유지·즉시확인", note: "시간 밀리면 생략 2순위", cut: true },
+  { id: 18, part: "5부", start: 3300, end: 3360, title: "18. 다음 단계", cue: "자동세팅앱 + AI 연결 + 고객요청", note: "이벤트/후속 안내 여기서", cut: false },
+  { id: 19, part: "6부", start: 3360, end: 3480, title: "19. 앱 밖의 일", cue: "문자 7/7, 주소록 7명", note: "개인정보 가린 캡처 화면 주의!", cut: false },
+  { id: 20, part: "6부", start: 3480, end: 3540, title: "20. 워크숍 목적", cue: "\"할 수 있다는 확신\"", note: "", cut: false },
+  { id: 21, part: "6부", start: 3540, end: 3600, title: "21. Q&A + 선물·후기 안내", cue: "3문항 선착순 → 오늘 강의방에 한 줄 후기 + 만들고 싶은 앱 한 줄(무료체험 예약)", note: "종료 후 10분 여유 · PDF는 박팀장님 배포", cut: false }
+];
+
+const DEFAULT_BASE_SEC = 22 * 3600;
+let state = {
+  started: localStorage.getItem("lt_started") === "1",
+  running: localStorage.getItem("lt_running") === "1",
+  anchorMs: Number(localStorage.getItem("lt_anchor_ms") || "0"),
+  baseElapsed: Number(localStorage.getItem("lt_base_elapsed") || "0"),
+  startClockSec: Number(localStorage.getItem("lt_start_clock_sec") || String(DEFAULT_BASE_SEC))
+};
+let resetArmed = false;
+let lastSlideIdx = -1;
+let lastListKey = "";
+
+function saveState() {
+  localStorage.setItem("lt_started", state.started ? "1" : "0");
+  localStorage.setItem("lt_running", state.running ? "1" : "0");
+  localStorage.setItem("lt_anchor_ms", String(state.anchorMs));
+  localStorage.setItem("lt_base_elapsed", String(state.baseElapsed));
+  localStorage.setItem("lt_start_clock_sec", String(state.startClockSec));
+}
+
+function getElapsedSec() {
+  if (!state.started) return 0;
+  if (!state.running) return Math.max(0, state.baseElapsed);
+  return Math.max(0, state.baseElapsed + (Date.now() - state.anchorMs) / 1000);
+}
+
+function pad(n) { return String(Math.floor(n)).padStart(2, "0"); }
+function fmtMMSS(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  return `${pad(s / 60)}:${pad(s % 60)}`;
+}
+function fmtDur(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return s ? `${m}분${s}초` : `${m}분`;
+}
+function fmtClock(secFromMidnight) {
+  const norm = ((Math.floor(secFromMidnight) % 86400) + 86400) % 86400;
+  const h = Math.floor(norm / 3600);
+  const m = Math.floor((norm % 3600) / 60);
+  return `${pad(h)}:${pad(m)}`;
+}
+
+function startLectureNow() {
+  const d = new Date();
+  state.started = true;
+  state.running = true;
+  state.baseElapsed = 0;
+  state.anchorMs = Date.now();
+  state.startClockSec = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+  resetArmed = false;
+  lastSlideIdx = 0;
+  saveState();
+  renderControls();
+  render();
+}
+
+function togglePause() {
+  if (!state.started) return startLectureNow();
+  if (state.running) {
+    state.baseElapsed = getElapsedSec();
+    state.running = false;
+  } else {
+    state.anchorMs = Date.now();
+    state.running = true;
+  }
+  resetArmed = false;
+  saveState();
+  renderControls();
+  render();
+}
+
+function nudge(deltaSec) {
+  const cur = getElapsedSec();
+  state.baseElapsed = Math.max(0, Math.min(3900, cur + deltaSec));
+  if (state.running) state.anchorMs = Date.now();
+  if (!state.started) {
+    const d = new Date();
+    state.started = true;
+    state.startClockSec = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+  }
+  resetArmed = false;
+  saveState();
+  renderControls();
+  render();
+}
+
+function jumpTo(startSec) {
+  if (!state.started) {
+    const d = new Date();
+    state.started = true;
+    state.running = true;
+    state.startClockSec = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+  }
+  state.baseElapsed = startSec;
+  if (state.running) state.anchorMs = Date.now();
+  resetArmed = false;
+  saveState();
+  renderControls();
+  render();
+}
+
+function handleReset() {
+  if (!resetArmed) {
+    resetArmed = true;
+    renderControls();
+    return;
+  }
+  state = {
+    started: false,
+    running: false,
+    anchorMs: 0,
+    baseElapsed: 0,
+    startClockSec: DEFAULT_BASE_SEC
+  };
+  resetArmed = false;
+  lastSlideIdx = -1;
+  saveState();
+  renderControls();
+  render();
+}
+
+function renderControls() {
+  const bar = document.getElementById("controlsBar");
+  if (!state.started) {
+    bar.className = "controls prestart";
+    bar.innerHTML = `<button class="btn primary" type="button" onclick="startLectureNow()">▶ 지금 강의 시작 (카운트다운)</button>`;
+    return;
+  }
+  bar.className = "controls";
+  bar.innerHTML = `
+    <button class="btn primary" type="button" onclick="togglePause()">${state.running ? "⏸ 일시정지" : "▶ 계속"}</button>
+    <button class="btn" type="button" onclick="nudge(-30)">-30초</button>
+    <button class="btn" type="button" onclick="nudge(30)">+30초</button>
+    <button class="btn ${resetArmed ? "danger" : ""}" type="button" onclick="handleReset()">${resetArmed ? "확인?" : "초기화"}</button>
+  `;
+}
+
+function render() {
+  const now = new Date();
+  document.getElementById("clockNow").textContent = `현재 ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+  const elapsed = getElapsedSec();
+  const baseClock = state.started ? state.startClockSec : DEFAULT_BASE_SEC;
+
+  const heroCard = document.getElementById("heroCard");
+  const liveDot = document.getElementById("liveDot");
+  const partBadge = document.getElementById("partBadge");
+  const endEstimate = document.getElementById("endEstimate");
+  const slideTitle = document.getElementById("slideTitle");
+  const slideCue = document.getElementById("slideCue");
+  const slideNote = document.getElementById("slideNote");
+  const remainLabel = document.getElementById("remainLabel");
+  const remainTime = document.getElementById("remainTime");
+  const totalRemain = document.getElementById("totalRemain");
+  const slidePct = document.getElementById("slidePct");
+  const slideBar = document.getElementById("slideBar");
+  const totalBar = document.getElementById("totalBar");
+  const nextText = document.getElementById("nextText");
+  const nextJumpBtn = document.getElementById("nextJumpBtn");
+
+  endEstimate.textContent = state.started
+    ? `${fmtClock(baseClock + 3600)} 종료 예정`
+    : "전체 60분";
+
+  let activeIdx = -1;
+
+  if (!state.started) {
+    liveDot.className = "dot";
+    partBadge.className = "pill ok";
+    partBadge.textContent = "시작 대기";
+    slideTitle.textContent = "1. 표지 (준비)";
+    slideCue.textContent = "숫자 훅 (오늘 하루 4앱 · 13승인 · 문자 7/7)";
+    slideNote.textContent = "입장 끝나고 말씀 시작하실 때 아래 버튼을 누르세요.";
+    remainLabel.textContent = "이 장표 남은 시간 (카운트다운)";
+    remainTime.className = "big-time";
+    remainTime.textContent = "01:00";
+    totalRemain.textContent = "60:00";
+    slidePct.textContent = "100%";
+    slideBar.style.width = "100%";
+    totalBar.style.width = "100%";
+    nextText.textContent = "2. 오늘 밤 가져갈 3가지 결실 (1분)";
+    nextJumpBtn.style.display = "none";
+  } else if (elapsed >= 3600) {
+    liveDot.className = state.running ? "dot live" : "dot";
+    partBadge.className = "pill ok";
+    partBadge.textContent = "60분 완료";
+    slideTitle.textContent = "정규 60분 종료";
+    slideCue.textContent = "추가 Q&A(여유 10분) 및 1기방 안내 진행";
+    slideNote.textContent = "";
+    remainLabel.textContent = "초과 시간";
+    remainTime.className = "big-time urgent";
+    remainTime.textContent = "+" + fmtMMSS(elapsed - 3600);
+    totalRemain.textContent = "00:00";
+    slidePct.textContent = "0%";
+    slideBar.style.width = "0%";
+    totalBar.style.width = "0%";
+    nextText.textContent = "마지막 장표까지 완료되었습니다";
+    nextJumpBtn.style.display = "none";
+  } else {
+    activeIdx = SLIDES.findIndex(s => elapsed >= s.start && elapsed < s.end);
+    if (activeIdx < 0) activeIdx = 0;
+
+    if (lastSlideIdx !== -1 && activeIdx !== lastSlideIdx && state.running) {
+      if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+      heroCard.classList.add("flash");
+      setTimeout(() => heroCard.classList.remove("flash"), 900);
+    }
+    lastSlideIdx = activeIdx;
+
+    const cur = SLIDES[activeIdx];
+    const dur = cur.end - cur.start;
+    const rem = Math.max(0, cur.end - elapsed);
+    const pct = Math.max(0, Math.min(100, (rem / dur) * 100));
+    const totRem = Math.max(0, 3600 - elapsed);
+
+    liveDot.className = state.running ? "dot live" : "dot";
+    partBadge.className = "pill";
+    partBadge.textContent = `${cur.part} · ${activeIdx + 1}/21${state.running ? "" : " (일시정지)"}`;
+    slideTitle.textContent = cur.title;
+    slideCue.textContent = cur.cue;
+    slideNote.textContent = cur.note;
+    remainLabel.textContent = "이 장표 남은 시간 (카운트다운)";
+    remainTime.className = rem <= 15 ? "big-time urgent" : "big-time";
+    remainTime.textContent = fmtMMSS(rem);
+    totalRemain.textContent = fmtMMSS(totRem);
+    slidePct.textContent = `${Math.ceil(pct)}%`;
+    slideBar.style.width = `${pct}%`;
+    totalBar.style.width = `${(totRem / 3600) * 100}%`;
+
+    const nxt = SLIDES[activeIdx + 1];
+    if (nxt) {
+      nextText.textContent = `${nxt.title} (${fmtDur(nxt.end - nxt.start)})`;
+      nextJumpBtn.style.display = "inline-block";
+      nextJumpBtn.onclick = () => jumpTo(nxt.start);
+    } else {
+      nextText.textContent = "마지막 순서입니다 (종료 임박)";
+      nextJumpBtn.style.display = "none";
+    }
+  }
+
+  const listEl = document.getElementById("slideList");
+  const listKey = `${activeIdx}|${baseClock}|${state.started ? 1 : 0}|${elapsed >= 3600 ? 1 : 0}`;
+  if (listKey !== lastListKey) {
+    lastListKey = listKey;
+    const activeNum = activeIdx >= 0 ? activeIdx : (state.started && elapsed >= 3600 ? SLIDES.length : 0);
+    const upcoming = SLIDES.map((s, idx) => ({ s, idx })).filter(x => x.idx >= activeNum);
+    const done = SLIDES.map((s, idx) => ({ s, idx })).filter(x => x.idx < activeNum);
+
+    const renderItem = ({ s, idx }, isAct, isDone) => `
+      <button class="item ${isAct ? "active" : ""} ${isDone ? "done" : ""}" type="button" onclick="jumpTo(${s.start})">
+        <span class="item-dur-badge">${fmtDur(s.end - s.start)}</span>
+        <span>
+          <div class="item-name">${s.title}${s.cut ? '<span class="cut-tag">생략가능</span>' : ''}</div>
+          <div class="item-sub">${s.cue}</div>
+        </span>
+        <span class="item-clock">${fmtClock(baseClock + s.start)}</span>
+      </button>
+    `;
+
+    let html = upcoming.map(x => renderItem(x, x.idx === activeIdx, false)).join("");
+    if (done.length) {
+      html += `<div class="next-label" style="margin:10px 2px 2px">완료된 순서 (${done.length}개 · 탭하면 이동)</div>`;
+      html += done.map(x => renderItem(x, false, true)).join("");
+    }
+    listEl.innerHTML = html;
+  }
+}
+
+renderControls();
+render();
+setInterval(render, 250);
+</script>
+</body>
+</html>
